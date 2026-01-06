@@ -1,0 +1,208 @@
+﻿Build1=Default,b4a.example
+File1=Layout.bal
+File2=user.json
+FileGroup1=Default Group
+FileGroup2=Default Group
+Group=Default Group
+Library1=core
+Library2=okhttp
+Library3=okhttputils2
+Library4=xui
+Library5=json
+ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~CreateResourceFromFile(Macro, Themes.LightTheme)~\n~'End of default text.~\n~
+Module1=Starter
+Module2=Usuario
+NumberOfFiles=2
+NumberOfLibraries=5
+NumberOfModules=2
+Version=13.4
+@EndOfDesignText@
+#Region  Project Attributes 
+	#ApplicationLabel: B4A Example
+	#VersionCode: 1
+	#VersionName: 
+	'SupportedOrientations possible values: unspecified, landscape or portrait.
+	#SupportedOrientations: unspecified
+	#CanInstallToExternalStorage: False
+#End Region
+
+#Region  Activity Attributes 
+	#FullScreen: False
+	#IncludeTitle: True
+#End Region
+
+Sub Process_Globals
+	'These global variables will be declared once when the application starts.
+	'These variables can be accessed from all modules.
+	Private xui As XUI
+End Sub
+
+Sub Globals
+	'These global variables will be redeclared each time the activity is created.
+	Private txtId As EditText
+	Private txtName As EditText
+	Private txtEmail As EditText
+End Sub
+
+Sub Activity_Create(FirstTime As Boolean)
+	Activity.LoadLayout("Layout")
+End Sub
+
+Sub Activity_Resume
+
+End Sub
+
+Sub Activity_Pause (UserClosed As Boolean)
+
+End Sub
+
+Sub Button1_Click
+	
+	' EXTRAER LA LISTA DE REGISTROS DE UNA API MEDIANTE VERBO GET
+	' LOS DATOS SE DEPOSITAN EN LA VARIABLE listaUsuarios QUE CONTIENE
+	' ELEMENTOS DE LA CLASE Usuario.
+	
+	Dim j As HttpJob
+	j.Initialize("", Me)
+	j.Download("https://webapplication1-cy9n.onrender.com/api/Users")
+	Wait For (j) JobDone(j2 As HttpJob)
+	If j2.Success Then
+		Dim json As String = j2.GetString
+		Dim jsonDeserializer As JSONParser
+		jsonDeserializer.Initialize( json )
+		Dim lista As List = jsonDeserializer.NextArray 
+		Dim listaUsuarios As List
+		listaUsuarios.Initialize
+		For i = 0 To lista.Size -1 
+			Dim mapa As Map = lista.Get(i)
+			Dim user As Usuario
+			user.Initialize
+			user.Id = mapa.Get("id")
+			user.Name = mapa.Get("name")
+			user.Email = mapa.Get("email")
+			listaUsuarios.Add(user)
+		Next
+	End If
+	j.Release
+	
+	' CONSUMIR LA VARIABLE listaUsuarios
+	For i = 0 To listaUsuarios.Size - 1
+		Dim usr As Usuario = listaUsuarios.Get(i)
+		Log( usr.Id )
+		Log( usr.Name )
+		Log( usr.Email )
+		Log( "-------------------------------")
+	Next
+	
+	xui.MsgboxAsync("Hello world!", "B4X")
+End Sub
+
+Private Sub cmdReadById_Click
+	Dim user As Usuario 	
+	Dim api As HttpJob
+	api.Initialize("", Me)
+	api.Download("https://webapplication1-cy9n.onrender.com/api/Users/" & txtId.Text)
+	wait for (api) JobDone( result As HttpJob)
+	If result.Success Then
+		Dim json As String = result.GetString
+		Dim jsonDeserializer As JSONParser
+		jsonDeserializer.Initialize(json)
+		Dim userMap As Map = jsonDeserializer.NextObject
+
+		user.Initialize
+		user.Id = userMap.Get("id")
+		user.Name = userMap.Get("name")
+		user.Email = userMap.Get("email")
+	End If
+	api.Release
+	
+	' conusmir los datos del usuario leído.
+	If user.IsInitialized Then
+		txtName.Text = user.Name
+		txtEmail.Text = user.Email
+	Else
+		xui.MsgboxAsync("datos no encontrados", "Error")
+	End If
+End Sub
+
+Private Sub cmdCreate_Click
+	Dim user As Usuario
+	
+	' CONSTRUIR EL TEXTO json A ENVIAR A LA API
+	Dim json As String = File.ReadString( File.DirAssets, "user.json")
+	json = json.Replace("[name]", txtName.Text )
+	json = json.Replace("[email]", txtEmail.Text )
+	
+	' CONSUMIR API PARA 'CREAR UN REGISTRO' MEDIANTE EL VERBO POST
+	Dim api As HttpJob
+	api.Initialize("", Me)
+	api.PostString("https://webapplication1-cy9n.onrender.com/api/Users", json )
+	api.GetRequest.SetContentType("application/json")
+	wait for (api) JobDone( result As HttpJob )
+	If result.Success Then
+		json = result.GetString
+		Dim jsonDeserializer As JSONParser
+		jsonDeserializer.Initialize(json)
+		Dim userMap As Map = jsonDeserializer.NextObject
+
+		user.Initialize
+		user.Id = userMap.Get("id")
+		user.Name = userMap.Get("name")
+		user.Email = userMap.Get("email")
+	End If
+	api.Release
+	
+	' CONSUMIR LOS DATOS RECIBIDOS
+	If user.IsInitialized Then
+		txtId.Text = user.Id
+		xui.MsgboxAsync("usuario creado", "Ok")
+	Else
+		xui.MsgboxAsync("no se pudo crear el usuario", "Error")
+	End If
+End Sub
+
+Private Sub cmdUpdate_Click
+	' GENERAR EL TEXTO JSON A ENVIAR A LA API
+	Dim userMap As Map
+	userMap.Initialize
+	userMap.Put("id", txtId.Text )
+	userMap.Put("name", txtName.Text )
+	userMap.Put("email", txtEmail.Text )
+	Dim jsonCreator As JSONGenerator
+	jsonCreator.Initialize( userMap )
+	Dim json As String = jsonCreator.ToString()
+	
+	' CONSUMIR LA API PARA ACTUALIZAR UN REGISTRO USANDO EL VERBO PUT
+	Dim api As HttpJob
+	api.Initialize("", Me)
+	api.PutString("https://webapplication1-cy9n.onrender.com/api/Users/" & txtId.Text, json )
+	api.GetRequest.SetContentType("application/json")
+	wait for (api) JobDone( result As HttpJob )
+	api.Release
+	
+	' RESULTADO
+	If result.Success Then
+		xui.MsgboxAsync("datos actualziados", "Ok")
+	Else
+		xui.MsgboxAsync("no se pudo actualizar los datos", "Error")
+	End If
+End Sub
+
+Private Sub cmdDelete_Click
+	' CUNSMIR LA API PARA ELIMINAR UN REGISTRO MEDIANTE EL VERBO DELETE
+	Dim api As HttpJob
+	api.Initialize("", Me )
+	api.Delete("https://webapplication1-cy9n.onrender.com/api/Users/" & txtId.Text)
+	wait for (api) JobDone( result As HttpJob )
+	api.Release
+	
+	' RESULTADO
+	If result.Success Then
+		txtId.Text = ""
+		txtName.Text = ""
+		txtEmail.Text = ""
+		xui.MsgboxAsync("datos borrados", "Ok")
+	Else
+		xui.MsgboxAsync("no se pudo borrar", "Error")
+	End If
+End Sub
